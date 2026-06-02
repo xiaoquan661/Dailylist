@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(rm -f src/assets/*)",
+      "Bash(rm -rf public/*)",
+      "Bash(npm run *)",
+      "Bash(curl -s http://localhost:5173)",
+      "Bash(CLAUDE_CODE_GIT_BASH_PATH=\"F:\\\\\\\\Git\\\\\\\\Git\\\\\\\\usr\\\\\\\\bin\\\\\\\\bash.exe\" claude mcp get MiniMax)",
+      "Bash(pip uninstall *)",
+      "Bash(pip install *)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5174)",
+      "Bash(npx cap *)",
+      "Read(//c/Program Files/**)",
+      "Read(//c/Program Files/Android/Android Studio/**)",
+      "Read(//c/Users/xiaoq/AppData/Local/Programs/**)",
+      "Bash(ls -d \"/c/jdk\"*)",
+      "Bash(taskkill /F /IM node.exe)"
+    ]
+  }
+}
