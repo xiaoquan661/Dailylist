@@ -27,7 +27,7 @@
   $: dateInfo = getDateInfo();
 </script>
 
-<div class="min-h-screen flex flex-col bg-white">
+<div class="min-h-screen flex flex-col bg-white max-w-md mx-auto md:max-w-2xl lg:max-w-4xl">
   <header class="px-4 pt-4 pb-2">
     <div class="flex items-center gap-2">
       {#if currentTab === 'daily'}
