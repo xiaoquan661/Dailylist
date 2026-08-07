@@ -1,28 +1,43 @@
 import { STORAGE_KEY } from '../types.js';
 
-let saveTimer = null;
+const BACKUP_STORAGE_KEY = `${STORAGE_KEY}_backup`;
+
+function parseStoredValue(value) {
+  if (!value) return null;
+  const data = JSON.parse(value);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  if (!Array.isArray(data.daily) || !Array.isArray(data.longterm)) return null;
+  return data;
+}
 
 export function loadFromStorage() {
+  let primary = null;
   try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) {
-      return JSON.parse(data);
-    }
+    primary = parseStoredValue(localStorage.getItem(STORAGE_KEY));
   } catch (e) {
     console.warn('[Storage] Failed to load data:', e);
   }
-  return null;
+  if (primary) return primary;
+
+  try {
+    return parseStoredValue(localStorage.getItem(BACKUP_STORAGE_KEY));
+  } catch (backupError) {
+    console.warn('[Storage] Failed to load backup:', backupError);
+    return null;
+  }
 }
 
 export function saveToStorage(data) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-      console.warn('[Storage] Failed to save data:', e);
+  try {
+    const serialized = JSON.stringify(data);
+    const previous = localStorage.getItem(STORAGE_KEY);
+    if (previous && previous !== serialized) {
+      localStorage.setItem(BACKUP_STORAGE_KEY, previous);
     }
-  }, 500);
+    localStorage.setItem(STORAGE_KEY, serialized);
+  } catch (e) {
+    console.warn('[Storage] Failed to save data:', e);
+  }
 }
 
 export function generateId() {

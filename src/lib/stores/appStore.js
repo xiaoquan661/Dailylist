@@ -1,51 +1,15 @@
 import { writable, derived } from 'svelte/store';
 import { loadFromStorage, saveToStorage, generateId } from '../utils/storage.js';
-import { getRandomColor } from '../utils/color.js';
+import {
+  calculateDateRangeDays,
+  getToday,
+  isDateInRange,
+  toLocalDateKey
+} from '../utils/date.js';
 
-function getToday() {
-  return new Date().toISOString().split('T')[0];
-}
-
-function getYesterday() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().split('T')[0];
-}
-
-function getDateStr(date) {
-  return date.toISOString().split('T')[0];
-}
-
-function isYesterday(dateStr) {
-  return dateStr === getYesterday();
-}
+const CURRENT_SCHEMA_VERSION = 1;
 
 // ==================== 路径操作辅助函数 ====================
-
-// 递归计算节点完成状态（所有子节点完成 = 完成）
-// 兼容旧数据：确保 children 字段存在
-function computeCompleted(node) {
-  const children = node.children || [];
-  if (children.length === 0) {
-    return node.completed;
-  }
-  const allChildrenCompleted = children.every(c => computeCompleted(c));
-  return allChildrenCompleted;
-}
-
-// 递归计算子节点总数和完成数
-function countSubGoals(node) {
-  if (!node.children || node.children.length === 0) {
-    return { total: 1, completed: node.completed ? 1 : 0 };
-  }
-  return node.children.reduce((acc, child) => {
-    const childCount = countSubGoals(child);
-    return {
-      total: acc.total + childCount.total,
-      completed: acc.completed + childCount.completed
-    };
-  }, { total: 0, completed: 0 });
-}
 
 // 根据路径获取节点
 function getNodeByPath(subGoals, path) {
@@ -120,15 +84,9 @@ function updateTaskCompletion(task) {
       updatedChildren = children.map(child => updateSubGoalCompletion(child));
     }
 
-    // 如果有 dates 字段（通常是三级子目标），则根据 dates 计算完成状态
-    let computedCompleted;
-    if (node.dates && node.dates.length > 0) {
-      computedCompleted = node.dates.every(d => d.completed);
-    } else {
-      computedCompleted = updatedChildren.length === 0
-        ? node.completed
-        : updatedChildren.every(c => c.completed);
-    }
+    const computedCompleted = updatedChildren.length === 0
+      ? node.completed
+      : updatedChildren.every(c => c.completed);
 
     return {
       ...node,
@@ -148,15 +106,14 @@ function updateTaskCompletion(task) {
   };
 }
 
-function createAppStore() {
+export function createAppStore(sourceData = loadFromStorage()) {
   const defaultData = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     daily: [],
     longterm: [],
     lastVisitDate: getToday(),
-    weeklyCompleted: 0,
     ui: {
       currentTab: 'daily',
-      currentLongtermView: 'table',
       completedCollapsed: false
     }
   };
@@ -184,10 +141,21 @@ function createAppStore() {
   }
 
   // 迁移旧数据
+  function getTaskDateKey(task) {
+    if (task.dateKey) return task.dateKey;
+    const createdAt = new Date(task.createdAt);
+    return Number.isNaN(createdAt.getTime()) ? getToday() : toLocalDateKey(createdAt);
+  }
+
   function migrateData(data) {
     if (!data) return data;
     return {
       ...data,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      daily: (data.daily || []).map(task => ({
+        ...task,
+        dateKey: getTaskDateKey(task)
+      })),
       longterm: (data.longterm || []).map(task => ({
         ...task,
         subGoals: migrateSubGoals(task.subGoals)
@@ -195,24 +163,35 @@ function createAppStore() {
     };
   }
 
-  const stored = loadFromStorage();
-  let initial = stored ? migrateData({ ...defaultData, ...stored }) : defaultData;
+  function rolloverData(data) {
+    const today = getToday();
+    if (data.lastVisitDate === today) return data;
 
-  // Cross-day detection: mark yesterday's incomplete tasks
-  if (initial.lastVisitDate !== getToday()) {
-    initial.daily = initial.daily.map(task => {
-      if (!task.completed && isYesterday(task.createdAt.split('T')[0])) {
-        return { ...task, isYesterday: true };
-      }
-      return task;
-    });
-    // Reset completedToday for date range subgoals (new day = new progress)
-    initial.longterm = initial.longterm.map(task => ({
-      ...task,
-      subGoals: resetCompletedToday(task.subGoals || [])
-    }));
-    initial.lastVisitDate = getToday();
+    return {
+      ...data,
+      daily: data.daily.map(task => ({
+        ...task,
+        isYesterday: !task.completed && task.dateKey < today
+      })),
+      longterm: data.longterm.map(task => ({
+        ...task,
+        subGoals: resetCompletedToday(task.subGoals || [])
+      })),
+      lastVisitDate: today
+    };
   }
+
+  function prepareData(data) {
+    const merged = {
+      ...defaultData,
+      ...(data || {}),
+      lastVisitDate: data?.lastVisitDate || '',
+      ui: { ...defaultData.ui, ...(data?.ui || {}) }
+    };
+    return rolloverData(migrateData(merged));
+  }
+
+  const initial = prepareData(sourceData);
 
   const { subscribe, set, update } = writable(initial);
 
@@ -222,7 +201,10 @@ function createAppStore() {
 
   return {
     subscribe,
-    set,
+
+    rolloverDay() {
+      update(state => rolloverData(state));
+    },
 
     addDailyTask(text) {
       update(state => {
@@ -231,7 +213,7 @@ function createAppStore() {
           text: text.trim(),
           completed: false,
           createdAt: new Date().toISOString(),
-          color: getRandomColor(),
+          dateKey: getToday(),
           isYesterday: false
         };
         return {
@@ -279,12 +261,6 @@ function createAppStore() {
       });
     },
 
-    reorderDaily(tasks) {
-      update(state => {
-        return { ...state, daily: tasks };
-      });
-    },
-
     deleteDailyTask(id) {
       update(state => {
         return {
@@ -311,7 +287,8 @@ function createAppStore() {
             return {
               ...task,
               isYesterday: false,
-              createdAt: new Date().toISOString()
+              createdAt: new Date().toISOString(),
+              dateKey: getToday()
             };
           }
           return task;
@@ -328,7 +305,8 @@ function createAppStore() {
             return {
               ...task,
               isYesterday: false,
-              createdAt: new Date().toISOString()
+              createdAt: new Date().toISOString(),
+              dateKey: getToday()
             };
           }
           return task;
@@ -466,13 +444,11 @@ function createAppStore() {
     //   - 点击完成只增加进度（completedDays++），只有进度满了才算完成
     //   - 点击取消如果今天增加过进度则减少进度
     toggleSubGoal(taskId, path) {
-      console.log('toggleSubGoal called', taskId, path);
       update(state => {
         const longterm = state.longterm.map(task => {
           if (task.id !== taskId) return task;
 
           const targetNode = getNodeByPath(task.subGoals || [], path);
-          console.log('targetNode', targetNode);
           if (!targetNode) return task;
 
           const hasDateRange = targetNode.dateRange && targetNode.dateRange.totalDays > 0;
@@ -574,15 +550,6 @@ function createAppStore() {
 
     // ==================== 二级子目标日期区间操作方法 ====================
 
-    // 计算日期区间的天数
-    calculateDateRangeDays(startDate, endDate) {
-      const start = new Date(startDate);
-      const end = new Date(endDate);
-      const diffTime = Math.abs(end - start);
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-      return diffDays;
-    },
-
     // 为二级子目标设置日期区间
     addDateRangeToSubGoal(taskId, path, startDate, endDate) {
       update(state => {
@@ -591,7 +558,7 @@ function createAppStore() {
           [startDate, endDate] = [endDate, startDate];
         }
 
-        const totalDays = this.calculateDateRangeDays(startDate, endDate);
+        const totalDays = calculateDateRangeDays(startDate, endDate);
 
         const longterm = state.longterm.map(task => {
           if (task.id !== taskId) return task;
@@ -634,107 +601,6 @@ function createAppStore() {
       });
     },
 
-    // 更新二级子目标已完成天数
-    updateDateRangeProgress(taskId, path, completedDays) {
-      update(state => {
-        const longterm = state.longterm.map(task => {
-          if (task.id !== taskId) return task;
-
-          const subGoals = setNodeByPath(task.subGoals || [], path, node => {
-            if (!node.dateRange) return node;
-            return {
-              ...node,
-              dateRange: {
-                ...node.dateRange,
-                completedDays: Math.min(completedDays, node.dateRange.totalDays)
-              }
-            };
-          });
-
-          const updatedTask = { ...task, subGoals };
-          return updateTaskCompletion(updatedTask);
-        });
-
-        return { ...state, longterm };
-      });
-    },
-
-    // 增加二级子目标已完成天数（每日任务完成时调用）
-    incrementDateRangeProgress(taskId, path) {
-      update(state => {
-        const targetTask = state.longterm.find(t => t.id === taskId);
-        if (!targetTask) return state;
-
-        const targetNode = getNodeByPath(targetTask.subGoals || [], path);
-        if (!targetNode || !targetNode.dateRange) return state;
-
-        const currentCompleted = targetNode.dateRange.completedDays || 0;
-        const totalDays = targetNode.dateRange.totalDays;
-
-        if (currentCompleted >= totalDays) return state;
-        // 一天只能增加一次进度
-        if (targetNode.dateRange.lastIncrementedDate === getToday()) return state;
-
-        const longterm = state.longterm.map(task => {
-          if (task.id !== taskId) return task;
-
-          const subGoals = setNodeByPath(task.subGoals || [], path, node => {
-            if (!node.dateRange) return node;
-            return {
-              ...node,
-              dateRange: {
-                ...node.dateRange,
-                completedDays: Math.min((node.dateRange.completedDays || 0) + 1, node.dateRange.totalDays),
-                lastIncrementedDate: getToday()
-              }
-            };
-          });
-
-          const updatedTask = { ...task, subGoals };
-          return updateTaskCompletion(updatedTask);
-        });
-
-        return { ...state, longterm };
-      });
-    },
-
-    // 减少二级子目标已完成天数（取消完成时调用）
-    decrementDateRangeProgress(taskId, path) {
-      update(state => {
-        const targetTask = state.longterm.find(t => t.id === taskId);
-        if (!targetTask) return state;
-
-        const targetNode = getNodeByPath(targetTask.subGoals || [], path);
-        if (!targetNode || !targetNode.dateRange) return state;
-
-        const currentCompleted = targetNode.dateRange.completedDays || 0;
-        if (currentCompleted <= 0) return state;
-        // 只有今天增加过进度，才能减少
-        if (targetNode.dateRange.lastIncrementedDate !== getToday()) return state;
-
-        const longterm = state.longterm.map(task => {
-          if (task.id !== taskId) return task;
-
-          const subGoals = setNodeByPath(task.subGoals || [], path, node => {
-            if (!node.dateRange) return node;
-            return {
-              ...node,
-              dateRange: {
-                ...node.dateRange,
-                completedDays: Math.max((node.dateRange.completedDays || 0) - 1, 0),
-                lastIncrementedDate: null
-              }
-            };
-          });
-
-          const updatedTask = { ...task, subGoals };
-          return updateTaskCompletion(updatedTask);
-        });
-
-        return { ...state, longterm };
-      });
-    },
-
     setCurrentTab(tab) {
       update(state => {
         return {
@@ -742,6 +608,16 @@ function createAppStore() {
           ui: { ...state.ui, currentTab: tab }
         };
       });
+    },
+
+    toggleCompletedCollapsed() {
+      update(state => ({
+        ...state,
+        ui: {
+          ...state.ui,
+          completedCollapsed: !state.ui.completedCollapsed
+        }
+      }));
     }
   };
 }
@@ -768,46 +644,6 @@ export const longtermTasks = derived(appStore, $state =>
 export const completedLongtermTasks = derived(appStore, $state =>
   $state.longterm.filter(t => t.completed)
 );
-
-// 辅助函数：检查日期是否在区间内
-function isDateInRange(date, startDate, endDate) {
-  const d = new Date(date);
-  const start = new Date(startDate);
-  const end = new Date(endDate);
-  return d >= start && d <= end;
-}
-
-// 辅助函数：递归检查是否有二级子目标包含今天的日期区间
-function hasLevel2SubGoalWithToday(node, today) {
-  if (!node.children || node.children.length === 0) {
-    return false;
-  }
-  // 检查当前节点的子节点（depth 1 的二级子目标）
-  for (const child of node.children) {
-    if (child.dateRange && child.dateRange.startDate && child.dateRange.endDate) {
-      if (isDateInRange(today, child.dateRange.startDate, child.dateRange.endDate)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-// 长期任务中，有二级子目标日期区间包含今天的任务（用于同时显示在每日清单）
-export const longtermTasksWithDateRangeToday = derived(appStore, $state => {
-  const today = getToday();
-  return $state.longterm.filter(task => {
-    if (!task.subGoals || task.subGoals.length === 0) {
-      return false;
-    }
-    for (const sg of task.subGoals) {
-      if (hasLevel2SubGoalWithToday(sg, today)) {
-        return true;
-      }
-    }
-    return false;
-  });
-});
 
 // 提取今日相关的二级子目标（带父任务信息），用于在每日视图中显示
 export const todaySubGoals = derived(appStore, $state => {

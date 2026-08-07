@@ -32,11 +32,9 @@ interface AppData {
   daily: DailyTask[];
   longterm: LongtermTask[];
   lastVisitDate: string; // "YYYY-MM-DD"
-  weeklyCompleted: number;
   ui: {
     currentTab: "daily" | "longterm";
-    currentLongtermView: "table" | "calendar";
-    completedCollapsed: boolean; // 长期已完成区域折叠状态
+    completedCollapsed: boolean; // 每日已完成区域折叠状态
   };
 }
 

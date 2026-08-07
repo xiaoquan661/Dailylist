@@ -1,11 +1,17 @@
 <script>
   import { createEventDispatcher } from 'svelte';
+  import { getToday } from '../utils/date.js';
+  import { countSubGoals } from '../utils/taskTree.js';
 
   export let subGoal;
   export let path = [];
   export let depth = 0;
 
   const dispatch = createEventDispatcher();
+
+  function focus(node) {
+    node.focus();
+  }
 
   let isEditing = false;
   let editText = '';
@@ -43,19 +49,6 @@
   // 日期区间进度计算
   $: dateRange = subGoal.dateRange || null;
   $: dateProgressText = dateRange ? `${dateRange.completedDays}/${dateRange.totalDays}天` : '';
-
-  function countSubGoals(node) {
-    if (!node.children || node.children.length === 0) {
-      return { total: 1, completed: node.completed ? 1 : 0 };
-    }
-    return node.children.reduce((acc, child) => {
-      const childCount = countSubGoals(child);
-      return {
-        total: acc.total + childCount.total,
-        completed: acc.completed + childCount.completed
-      };
-    }, { total: 0, completed: 0 });
-  }
 
   function handleToggle() {
     dispatch('toggle', { path: currentPath });
@@ -114,9 +107,9 @@
   // 日期区间相关处理
   function openDateRangePicker() {
     showDateRangePicker = true;
-    const today = new Date();
-    rangeStartDate = today.toISOString().split('T')[0];
-    rangeEndDate = today.toISOString().split('T')[0];
+    const today = getToday();
+    rangeStartDate = today;
+    rangeEndDate = today;
   }
 
   function closeDateRangePicker() {
@@ -207,7 +200,7 @@
         on:blur={saveEdit}
         type="text"
         class="edit-input"
-        autofocus
+        use:focus
       />
     {:else}
       <span
@@ -301,7 +294,7 @@
         type="text"
         placeholder="输入子目标，回车提交..."
         class="add-child-input"
-        autofocus
+        use:focus
       />
     </div>
   {/if}

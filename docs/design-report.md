@@ -25,8 +25,6 @@ src/
 │   │   ├── DailyList.svelte      # 每日任务列表
 │   │   ├── DailyItem.svelte      # 每日任务项
 │   │   ├── DailyAdd.svelte       # 每日任务添加
-│   │   ├── DailyInput.svelte     # 每日任务输入框
-│   │   ├── LongtermView.svelte   # 长期任务视图（树形）
 │   │   ├── TreeView.svelte       # 树形视图组件
 │   │   ├── TaskItem.svelte       # 长期任务项
 │   │   ├── TaskAdd.svelte        # 长期任务添加
@@ -36,9 +34,10 @@ src/
 │   ├── stores/
 │   │   └── appStore.js           # 核心状态管理
 │   └── utils/
+│       ├── date.js               # 本地日期处理
 │       ├── storage.js            # LocalStorage 读写
-│       └── color.js              # 随机颜色生成
-└── index.css                     # 全局样式
+│       └── taskTree.js           # 子目标树统计
+└── app.css                       # 全局样式
 ```
 
 ---
@@ -51,10 +50,8 @@ src/
   daily: [],           // 每日任务列表
   longterm: [],        // 长期任务列表
   lastVisitDate: "",   // 上次访问日期（跨天检测）
-  weeklyCompleted: 0,   // 本周完成数
   ui: {
     currentTab: "daily" | "longterm",
-    currentLongtermView: "table" | "calendar",
     completedCollapsed: false
   }
 }
@@ -69,7 +66,7 @@ src/
   text: string,
   completed: boolean,
   createdAt: string,
-  color: string,        // 随机边框颜色
+  dateKey: string,      // 本地日期 YYYY-MM-DD
   isYesterday: boolean   // 是否昨日任务
 }
 ```

@@ -279,27 +279,15 @@
 {#if !showInput}
   <button
     on:click={toggleInput}
-    class="fixed bottom-24 right-6 z-40
+    class="app-fab fixed right-6 z-40
            w-14 h-14 rounded-full
            bg-blue-500 text-white text-3xl font-light
            shadow-lg hover:shadow-xl
            transform hover:scale-105 active:scale-95
            transition-all duration-200
-           flex items-center justify-center
-           mobile-bottom"
+           flex items-center justify-center"
     aria-label="添加任务"
   >
     +
   </button>
 {/if}
-
-<style>
-  .mobile-bottom {
-    bottom: calc(6rem + env(safe-area-inset-bottom));
-  }
-  @supports (padding-bottom: env(safe-area-inset-bottom)) {
-    .mobile-bottom {
-      bottom: calc(6rem + env(safe-area-inset-bottom));
-    }
-  }
-</style>

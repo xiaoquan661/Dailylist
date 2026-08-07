@@ -98,7 +98,7 @@
 </script>
 
 <div
-  class="relative rounded-xl border {task.color} overflow-hidden
+  class="relative rounded-2xl border border-slate-100 bg-white overflow-hidden shadow-sm
          {task.completed ? 'opacity-50' : ''}
          transition-all duration-200"
   role="listitem"
@@ -127,7 +127,7 @@
     style="transform: translateX({swipeOffset}px)"
   >
     <div
-      class="flex items-center gap-2 py-3 px-3
+      class="flex items-center gap-3 min-h-14 py-3 px-4
              hover:bg-gray-50 transition-colors duration-150
              cursor-pointer group"
     >

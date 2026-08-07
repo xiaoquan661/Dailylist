@@ -55,25 +55,47 @@
   $: hasTasks = allTasks.length > 0;
 </script>
 
-<div class="tree-view space-y-1 px-1 overflow-x-hidden">
+<div class="tree-view overflow-x-hidden">
   <TaskAdd on:add={handleAdd} />
 
-  {#if !hasTasks}
-    <EmptyState type="no-tasks" />
-  {:else}
-    {#each allTasks as task (task.id)}
-      <TaskItem
-        {task}
-        on:toggle={handleToggle}
-        on:delete={handleDelete}
-        on:update={handleUpdate}
-        on:toggleSubGoal={handleToggleSubGoal}
-        on:addSubGoal={handleAddSubGoal}
-        on:updateSubGoal={handleUpdateSubGoal}
-        on:deleteSubGoal={handleDeleteSubGoal}
-        on:addDateRange={handleAddDateRange}
-        on:removeDateRange={handleRemoveDateRange}
-      />
-    {/each}
-  {/if}
+  <div class="md:grid md:grid-cols-[240px_minmax(0,1fr)] md:items-start md:gap-8">
+    <aside class="mb-6 grid grid-cols-2 gap-3 md:sticky md:top-6 md:grid-cols-1">
+      <div class="rounded-2xl border border-violet-100 bg-white p-4 shadow-sm md:p-5">
+        <p class="text-xs font-medium text-slate-400">进行中的目标</p>
+        <p class="mt-1 text-2xl font-bold text-violet-600">{$longtermTasks.length}</p>
+      </div>
+      <div class="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm md:p-5">
+        <p class="text-xs font-medium text-slate-400">已经完成</p>
+        <p class="mt-1 text-2xl font-bold text-emerald-600">{$completedLongtermTasks.length}</p>
+      </div>
+    </aside>
+
+    <section class="min-w-0">
+      <div class="mb-3 flex items-center justify-between px-1">
+        <h2 class="text-base font-bold text-slate-800">目标列表</h2>
+        {#if hasTasks}<span class="text-xs font-medium text-slate-400">{allTasks.length} 个项目</span>{/if}
+      </div>
+
+      {#if !hasTasks}
+        <EmptyState type="no-tasks" />
+      {:else}
+        <div class="space-y-2">
+          {#each allTasks as task (task.id)}
+            <TaskItem
+              {task}
+              on:toggle={handleToggle}
+              on:delete={handleDelete}
+              on:update={handleUpdate}
+              on:toggleSubGoal={handleToggleSubGoal}
+              on:addSubGoal={handleAddSubGoal}
+              on:updateSubGoal={handleUpdateSubGoal}
+              on:deleteSubGoal={handleDeleteSubGoal}
+              on:addDateRange={handleAddDateRange}
+              on:removeDateRange={handleRemoveDateRange}
+            />
+          {/each}
+        </div>
+      {/if}
+    </section>
+  </div>
 </div>

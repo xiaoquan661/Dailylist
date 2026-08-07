@@ -6,6 +6,7 @@
 
   export let tasks = [];
   export let yesterdayTasks = [];
+  export let completedCollapsed = false;
 
   const dispatch = createEventDispatcher();
   const flipDurationMs = 200;
@@ -54,6 +55,10 @@
     dispatch('clearYesterday');
   }
 
+  function toggleCompleted() {
+    dispatch('toggleCompleted');
+  }
+
   $: incompleteTasks = tasks.filter(t => !t.completed);
   $: completedTasks = tasks.filter(t => t.completed);
   $: isEmpty = tasks.length === 0;
@@ -66,11 +71,11 @@
   {#if isEmpty && !hasYesterday}
     <EmptyState type="empty" />
   {:else}
-    <!-- 昨日遗留区域 -->
+    <!-- 此前遗留区域 -->
     {#if hasYesterday}
-      <div class="mb-4 p-3 bg-amber-50 rounded-xl border border-amber-200">
+      <div class="mb-4 p-4 bg-amber-50 rounded-2xl border border-amber-200/80">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-sm font-medium text-amber-700">昨日遗留</span>
+          <span class="text-sm font-medium text-amber-700">此前遗留</span>
           <div class="flex gap-2">
             <button
               on:click={handleMoveAllToToday}
@@ -114,30 +119,41 @@
 
     <!-- 已完成区域 -->
     {#if hasCompleted}
-      <div class="mt-4 pt-4 border-t border-gray-200">
-        <div class="text-xs text-gray-400 mb-2 px-1">
-          {completedTasks.length} 项已完成
-        </div>
-        {#each completedTasks as task (task.id)}
-          <div animate:flip={{ duration: flipDurationMs }}>
-            <DailyItem {task}
-              on:toggle={handleToggle}
-              on:delete={handleDelete}
-              on:update={handleUpdate}
-              on:move={handleMove}
-            />
-          </div>
-        {/each}
+      <div class="mt-5 pt-4 border-t border-slate-200/80">
+        <button
+          type="button"
+          class="mb-2 flex w-full items-center justify-between rounded-xl px-2 py-2 text-sm font-medium text-slate-500 hover:bg-white/70"
+          on:click={toggleCompleted}
+          aria-expanded={!completedCollapsed}
+        >
+          <span>{completedTasks.length} 项已完成</span>
+          <svg class="h-4 w-4 transition-transform {completedCollapsed ? '' : 'rotate-180'}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
 
-        {#if !allCompleted}
-          <button
-            on:click={requestClear}
-            class="w-full mt-3 py-2 text-sm text-gray-400
-                   hover:text-gray-600 hover:bg-gray-50
-                   rounded-lg transition-colors duration-200"
-          >
-            {clearConfirm ? '确认清空已完成？' : '清空已完成'}
-          </button>
+        {#if !completedCollapsed}
+          {#each completedTasks as task (task.id)}
+            <div animate:flip={{ duration: flipDurationMs }}>
+              <DailyItem {task}
+                on:toggle={handleToggle}
+                on:delete={handleDelete}
+                on:update={handleUpdate}
+                on:move={handleMove}
+              />
+            </div>
+          {/each}
+
+          {#if !allCompleted}
+            <button
+              on:click={requestClear}
+              class="w-full mt-3 py-2 text-sm text-gray-400
+                     hover:text-gray-600 hover:bg-white/70
+                     rounded-lg transition-colors duration-200"
+            >
+              {clearConfirm ? '再次点击确认清空' : '清空已完成'}
+            </button>
+          {/if}
         {/if}
       </div>
     {/if}

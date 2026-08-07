@@ -1,10 +1,15 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import SubGoalItem from './SubGoalItem.svelte';
+  import { countSubGoals } from '../utils/taskTree.js';
 
   export let task;
 
   const dispatch = createEventDispatcher();
+
+  function focus(node) {
+    node.focus();
+  }
 
   let isEditing = false;
   let editText = '';
@@ -162,20 +167,6 @@
     const month = d.getMonth() + 1;
     const day = d.getDate();
     return `${month}月${day}日`;
-  }
-
-  // Count total and completed subGoals recursively
-  function countSubGoals(node) {
-    if (!node.children || node.children.length === 0) {
-      return { total: 1, completed: node.completed ? 1 : 0 };
-    }
-    return node.children.reduce((acc, child) => {
-      const childCount = countSubGoals(child);
-      return {
-        total: acc.total + childCount.total,
-        completed: acc.completed + childCount.completed
-      };
-    }, { total: 0, completed: 0 });
   }
 
   $: swipeStyle = swipeOffset !== 0
@@ -382,7 +373,7 @@
             placeholder="输入子目标，回车提交..."
             class="flex-1 px-2 py-1 border border-blue-400 rounded text-sm
                    focus:outline-none focus:ring-2 focus:ring-blue-500"
-            autofocus
+            use:focus
           />
         </div>
       {/if}

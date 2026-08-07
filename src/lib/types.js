@@ -19,6 +19,7 @@
  * @property {string} text
  * @property {boolean} completed
  * @property {string} createdAt
+ * @property {string} dateKey - 设备本地日期 "YYYY-MM-DD"
  * @property {boolean} [isYesterday]
  * @property {SubGoalSource} [sourceSubGoal] - 来源子目标（可选）
  */
@@ -48,13 +49,12 @@
 
 /**
  * @typedef {Object} AppData
+ * @property {number} schemaVersion
  * @property {DailyTask[]} daily
  * @property {LongtermTask[]} longterm
  * @property {string} lastVisitDate
- * @property {number} weeklyCompleted
  * @property {Object} ui
  * @property {'daily'|'longterm'} ui.currentTab
- * @property {'table'|'calendar'} ui.currentLongtermView
  * @property {boolean} ui.completedCollapsed
  */
 
